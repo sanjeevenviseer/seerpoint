@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
         `Email: ${email}`,
         `Interest: ${interest}`,
         "",
-        "Problem:",
+        "Ambition or challenge:",
         message,
       ].join("\n"),
       headers: {

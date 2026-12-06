@@ -2,12 +2,15 @@ import {
   Approach,
   Architecture,
   Contact,
+  DataFoundry,
   Hero,
   Industries,
-  Principles,
+  Partner,
   ProofBar,
   ProofSprint,
   Services,
+  Technology,
+  Vision,
   WhyUs,
 } from "@/components/sections";
 
@@ -16,13 +19,16 @@ export default function Home() {
     <>
       <Hero />
       <ProofBar />
-      <Principles />
+      <Vision />
       <Services />
-      <Industries />
-      <ProofSprint />
+      <DataFoundry />
       <Architecture />
+      <Partner />
+      <Industries />
+      <Technology />
       <WhyUs />
       <Approach />
+      <ProofSprint />
       <Contact />
     </>
   );

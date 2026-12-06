@@ -4,16 +4,18 @@ export function SiteFooter() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="site-footer">
-      <div className="shell footer-inner">
+    <footer className="footer">
+      <div className="wrap">
         <span>
           © {year} {brand.fullName}. {brand.tagline}
         </span>
-        <div className="footer-links">
-          <a href="#services">Services</a>
-          <a href="#proof-sprint">Proof Sprint</a>
+        <span>
+          <a href="#services">Capabilities</a>
+          {" · "}
+          <a href="#proof">Proof Sprint</a>
+          {" · "}
           <a href={`mailto:${brand.email}`}>Email</a>
-        </div>
+        </span>
       </div>
     </footer>
   );

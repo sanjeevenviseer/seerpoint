@@ -6,7 +6,7 @@ export const brand = {
   subtitle: "AI + Data",
   fullName: "Enviseer",
   slug: "enviseer",
-  tagline: "AI + Data, engineered for value.",
+  tagline: "AI + Data, engineered for the future.",
   email: "biz@enviseer.com",
   location: "Based in India. Working globally.",
 } as const;

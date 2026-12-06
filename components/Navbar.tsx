@@ -1,64 +1,48 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Logo } from "@/components/Logo";
 import { brand } from "@/lib/brand";
 
 const links = [
-  { href: "#services", label: "Services" },
+  { href: "#vision", label: "What we deliver" },
+  { href: "#services", label: "Capabilities" },
   { href: "#industries", label: "Industries" },
-  { href: "#proof-sprint", label: "Proof Sprint" },
-  { href: "#why-us", label: "Why us" },
+  { href: "#partner", label: "How we partner" },
+  { href: "#why", label: "Why us" },
 ];
 
 export function Navbar() {
-  const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
-    document.body.style.overflow = open ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [open]);
 
   const closeMenu = () => {
     setOpen(false);
   };
 
   return (
-    <header className={`site-header${scrolled ? " scrolled" : ""}`} id="top">
-      <nav className="nav shell" aria-label="Primary navigation">
-        <a className="brand" href="#top" aria-label={`${brand.fullName} home`} onClick={closeMenu}>
+    <header className="header">
+      <nav className="wrap nav" aria-label="Main navigation">
+        <a className="brand" href="#home" aria-label={`${brand.fullName} home`} onClick={closeMenu}>
           <Logo />
         </a>
         <button
-          className="menu-button"
+          className="menu"
           type="button"
+          id="menu"
           aria-expanded={open}
-          aria-controls="nav-links"
-          aria-label={open ? "Close menu" : "Open menu"}
+          aria-controls="links"
           onClick={() => setOpen(!open)}
         >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M4 7h16M4 12h16M4 17h16" />
-          </svg>
+          Menu
         </button>
-        <div className={`nav-links${open ? " open" : ""}`} id="nav-links">
-          {links.map((l) => (
-            <a key={l.href} href={l.href} onClick={closeMenu}>
-              {l.label}
+        <div className={`links${open ? " open" : ""}`} id="links">
+          {links.map((link) => (
+            <a key={link.href} href={link.href} onClick={closeMenu}>
+              {link.label}
             </a>
           ))}
-          <a className="nav-cta" href="#contact" onClick={closeMenu}>
-            Start a conversation
+          <a className="btn" href="#contact" onClick={closeMenu}>
+            Let&apos;s reimagine
           </a>
         </div>
       </nav>
