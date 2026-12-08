@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import nodemailer from "nodemailer";
 import { brand } from "@/lib/brand";
 import { contactInterests } from "@/lib/contact";
 
@@ -9,6 +8,7 @@ const MAX_NAME = 120;
 const MAX_MESSAGE = 2000;
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_SENDS = 5;
+const GRAPH_SCOPE = "https://graph.microsoft.com/.default";
 
 const hits = new Map<string, number[]>();
 
@@ -19,11 +19,9 @@ function envValue(name: string): string {
   return process.env[name]?.trim() ?? "";
 }
 
-function smtpFailureDetail(error: unknown, pass: string): string {
-  if (!error || typeof error !== "object") return "send_failed";
-  const err = error as { code?: string; responseCode?: number; response?: string; message?: string };
-  const raw = [err.code, err.responseCode, err.response || err.message].filter((part) => part != null && part !== "").join(" ");
-  return raw.split(pass).join("[redacted]").slice(0, 240) || "send_failed";
+function redact(detail: string, secret: string): string {
+  const cleaned = secret ? detail.split(secret).join("[redacted]") : detail;
+  return cleaned.replace(/\s+/g, " ").trim().slice(0, 240) || "send_failed";
 }
 
 function clientIp(request: NextRequest): string {
@@ -71,6 +69,71 @@ function workEmail(value: unknown): string | null {
   return email;
 }
 
+async function graphToken(tenantId: string, clientId: string, clientSecret: string): Promise<string> {
+  const response = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      scope: GRAPH_SCOPE,
+      grant_type: "client_credentials",
+    }),
+  });
+
+  const payload = (await response.json().catch(() => null)) as { access_token?: string; error?: string; error_description?: string } | null;
+  if (!response.ok || !payload?.access_token) {
+    const detail = redact([response.status, payload?.error, payload?.error_description].filter(Boolean).join(" "), clientSecret);
+    throw new Error(detail);
+  }
+  return payload.access_token;
+}
+
+async function sendIntroduction(input: {
+  token: string;
+  sender: string;
+  secret: string;
+  name: string;
+  email: string;
+  interest: string;
+  message: string;
+}): Promise<void> {
+  const response = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(input.sender)}/sendMail`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${input.token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      saveToSentItems: true,
+      message: {
+        subject: `New Business Enquiry - Enviseer — ${input.interest}`,
+        body: {
+          contentType: "Text",
+          content: [
+            "A visitor sent an introduction from the Enviseer website.",
+            "",
+            `Name: ${input.name}`,
+            `Email: ${input.email}`,
+            `Interest: ${input.interest}`,
+            "",
+            "Ambition or challenge:",
+            input.message,
+          ].join("\n"),
+        },
+        toRecipients: [{ emailAddress: { address: brand.email } }],
+        replyTo: [{ emailAddress: { address: input.email, name: input.name } }],
+        internetMessageHeaders: [{ name: "X-Enviseer-Form", value: "contact" }],
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    throw new Error(redact(`${response.status} ${text}`, input.secret));
+  }
+}
+
 export async function POST(request: NextRequest) {
   if (rateLimited(clientIp(request))) return failure(429);
 
@@ -91,43 +154,20 @@ export async function POST(request: NextRequest) {
   if (!name || !email || !interest || !message) return failure(400);
   if (!contactInterests.includes(interest as (typeof contactInterests)[number])) return failure(400);
 
-  const pass = envValue("SMTP_PASS");
-  const user = envValue("SMTP_USER") || "alert@enviseer.com";
-  if (!pass || !workEmail(user) || !user.endsWith("@enviseer.com")) return failure(503, "not_configured");
-
-  const port = Number(envValue("SMTP_PORT") || 587);
-  const host = envValue("SMTP_HOST") || "smtp.office365.com";
+  const tenantId = envValue("GRAPH_TENANT_ID");
+  const clientId = envValue("GRAPH_CLIENT_ID");
+  const clientSecret = envValue("GRAPH_CLIENT_SECRET");
+  const sender = envValue("GRAPH_SENDER");
+  if (!tenantId || !clientId || !clientSecret || !workEmail(sender) || !sender.endsWith("@enviseer.com")) {
+    return failure(503, "not_configured");
+  }
 
   try {
-    const transport = nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      requireTLS: port === 587,
-      auth: { user, pass },
-    });
-
-    await transport.sendMail({
-      from: `Enviseer website <${user}>`,
-      to: brand.email,
-      replyTo: email,
-      subject: `Website introduction — ${interest}`,
-      text: [
-        "A visitor sent an introduction from the Enviseer website.",
-        "",
-        `Name: ${name}`,
-        `Email: ${email}`,
-        `Interest: ${interest}`,
-        "",
-        "Ambition or challenge:",
-        message,
-      ].join("\n"),
-      headers: {
-        "X-Enviseer-Form": "contact",
-      },
-    });
+    const token = await graphToken(tenantId, clientId, clientSecret);
+    await sendIntroduction({ token, sender, secret: clientSecret, name, email, interest, message });
   } catch (error) {
-    console.error("contact send failed", smtpFailureDetail(error, pass));
+    const detail = error instanceof Error ? redact(error.message, clientSecret) : "send_failed";
+    console.error("contact send failed", detail);
     return failure(503);
   }
 

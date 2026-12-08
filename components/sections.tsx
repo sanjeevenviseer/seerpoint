@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent } from "react";
+import { type FormEvent, useState } from "react";
 import { brand } from "@/lib/brand";
 
 const flowSteps = [
@@ -431,7 +431,7 @@ export function Partner() {
           </p>
           <p className="muted">
             Bring us a consequential business or technology challenge, or we kick-off a discovery program to find
-            potential opportunities for you existing within your business.
+            potential opportunities for you, existing within your business.
           </p>
           <p className="muted">
             Together, we will define the opportunity and measures of success, with Enviseer taking ownership of the
@@ -595,19 +595,34 @@ export function ProofSprint() {
 }
 
 export function Contact() {
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const data = new FormData(form);
-    const subject = `Enviseer introduction: ${data.get("interest")}`;
-    const body = [
-      `Name: ${data.get("name")}`,
-      `Work email: ${data.get("email")}`,
-      `Interest: ${data.get("interest")}`,
-      "",
-      String(data.get("message") ?? ""),
-    ].join("\n");
-    window.location.href = `mailto:${brand.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    const submitButton = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (submitButton?.disabled || !form.reportValidity()) return;
+
+    setStatus("sending");
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 20000);
+
+    try {
+      const response = await fetch(form.action, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        signal: controller.signal,
+      });
+      const result = (await response.json()) as { success?: boolean };
+      if (!response.ok || result.success !== true) throw new Error("Submission not confirmed");
+      form.reset();
+      setStatus("sent");
+    } catch {
+      setStatus("error");
+    } finally {
+      window.clearTimeout(timeout);
+    }
   };
 
   return (
@@ -627,7 +642,7 @@ export function Contact() {
             through deployment and continuous improvement.
           </p>
           <h3>Your ambition. Our engineering. A shared future.</h3>
-          <a className="btn white-btn" href={`mailto:${brand.email}`}>
+          <a className="btn white-btn" href="#contact-form">
             Partner with Enviseer
           </a>
           <p className="mini">
@@ -637,7 +652,11 @@ export function Contact() {
         <div className="panel">
           <h3>Start a conversation</h3>
           <p className="mini muted">Tell us where you would like to begin.</p>
-          <form id="contact-form" onSubmit={onSubmit}>
+          <form id="contact-form" action="https://api.web3forms.com/submit" method="POST" onSubmit={onSubmit}>
+            <input type="hidden" name="access_key" value="7143ab39-ceb3-48b3-897b-d1a0cf52c859" />
+            <input type="hidden" name="subject" value="New Business Enquiry - Enviseer" />
+            <input type="hidden" name="from_name" value="Enviseer Website" />
+            <input type="checkbox" name="botcheck" style={{ display: "none" }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
             <div>
               <label htmlFor="name">Name</label>
               <input id="name" name="name" autoComplete="name" placeholder="Your name" required />
@@ -659,12 +678,29 @@ export function Contact() {
               <label htmlFor="message">Your ambition or challenge</label>
               <textarea id="message" name="message" placeholder="Tell us what you would like to explore." required />
             </div>
-            <button className="btn" type="submit">
-              Open email introduction
+            <button className="btn" type="submit" disabled={status === "sending"}>
+              {status === "sending" ? "Sending enquiry…" : "Submit enquiry"}
             </button>
-            <p className="mini muted">
-              This opens your email application with a prepared introduction. Nothing is sent until you send it.
+            <p className="mini muted" style={{ margin: 0 }}>
+              Your details will be processed by Web3Forms and sent to Enviseer to respond to your enquiry. Please do not
+              include confidential information.
             </p>
+            <p
+              id="contact-status"
+              role="status"
+              aria-live="polite"
+              style={{ margin: 0, overflowWrap: "anywhere" }}
+              hidden={status === "idle"}
+            >
+              {status === "sent"
+                ? "Thank you for reaching out. Your enquiry has been received. The Enviseer team looks forward to connecting with you."
+                : status === "error"
+                  ? "We could not confirm your submission. Please try again or email biz@enviseer.com directly."
+                  : "Submitting your enquiry…"}
+            </p>
+            <noscript>
+              <p>Submitting will open a confirmation page. You can also email biz@enviseer.com directly.</p>
+            </noscript>
           </form>
         </div>
       </div>
