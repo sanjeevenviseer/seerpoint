@@ -1,3 +1,4 @@
+import { SocialStrip } from "@/components/SocialStrip";
 import { brand } from "@/lib/brand";
 
 export function SiteFooter() {
@@ -17,6 +18,7 @@ export function SiteFooter() {
           <a href={`mailto:${brand.email}`}>Email</a>
         </span>
       </div>
+      <SocialStrip />
     </footer>
   );
 }
